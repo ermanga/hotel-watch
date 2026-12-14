@@ -115,7 +115,7 @@ def check_rakuten(hotel_id, night, adults):
         return {"available": False, "detail": "含早晚餐方案滿房", "url": url}
     detail = f"{len(prices)} 個方案有房"
     if prices:
-        detail += f"，最低 ¥{min(prices):,}（2人合計）"
+        detail += f"，最低 ¥{min(prices):,}（{adults}人合計）"
     if rooms:
         detail += f"，最少剩 {min(rooms)} 間"
     return {"available": True, "detail": detail, "url": url}
@@ -141,7 +141,7 @@ def check_jalan(yad_id, night, adults):
     detail = f"{len(segs) if MEALS_REQUIRED else m.group(1)} 個方案有房"
     prices = [int(x.replace(",", "")) for s in segs for x in re.findall(r"\n([\d,]{5,})\n円\n", s)]
     if prices:
-        detail += f"，最低 ¥{min(prices):,}（2人合計）"
+        detail += f"，最低 ¥{min(prices):,}（{adults}人合計）"
     if any("空室わずか" in s for s in segs):
         detail += "，空室わずか"
     return {"available": True, "detail": detail, "url": url}

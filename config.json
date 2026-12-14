@@ -3,5 +3,5 @@
              "2027-04-23", "2027-04-24", "2027-04-25", "2027-04-26", "2027-04-27", "2027-04-28"],
   "hotels": ["mitsui", "seinenkan", "tokyustay"],
   "meals_required": false,
-  "adults": 2
+  "adults": 1
 }

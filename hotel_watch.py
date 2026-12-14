@@ -126,6 +126,8 @@ def check_jalan(yad_id, night, adults):
              stayCount=1, roomCount=1, adultNum=adults)
     url = f"https://www.jalan.net/yad{yad_id}/plan/?" + urllib.parse.urlencode(q)
     t = page_text(fetch(url, encoding="cp932"))
+    if "サーバが大変込み合って" in t:
+        raise RuntimeError("じゃらん伺服器忙碌")
     if "ご利用できるプランがない" in t:
         return {"available": False, "detail": "滿房", "url": url}
     m = re.search(r"(\d+)\s*件の宿泊プランがありました", t)
@@ -263,7 +265,7 @@ def run(args, cfg):
                     except Exception:  # noqa: BLE001
                         if attempt == 2:
                             raise
-                        time.sleep(3)
+                        time.sleep(8 * (attempt + 1))
             except Exception as e:  # noqa: BLE001
                 errors.append(f"{HOTELS[hkey]['name']} {src} {night:%m/%d}: {e}")
                 log("ERROR " + key + " " + "".join(traceback.format_exception_only(e)).strip())
@@ -305,7 +307,9 @@ def run(args, cfg):
                 for k in sorted(gone)))
 
     # 連續錯誤過多時提醒（網站擋爬或改版）
-    state["error_streak"] = state["error_streak"] + 1 if errors else 0
+    # じゃらん偶爾回「サーバが込み合っております」，少量失敗不算；超過兩成才累計
+    total = len(nights) * len(SOURCES)
+    state["error_streak"] = state["error_streak"] + 1 if len(errors) * 5 > total else 0
     if state["error_streak"] in (6, 60):
         telegram(cfg, "⚠️ 監控連續出錯，可能需要檢查：\n" + "\n".join(errors[:5]))
 

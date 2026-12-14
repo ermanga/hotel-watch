@@ -1,8 +1,1 @@
-{
-  "available": {
-    "2026-10-25|hanaan|官網": true,
-    "2026-10-25|hanaan|じゃらん": true
-  },
-  "error_streak": 68,
-  "last_heartbeat": "2026-10-22"
-}
+{"available": {}, "error_streak": 0, "last_heartbeat": ""}

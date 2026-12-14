@@ -1,7 +1,7 @@
 {
-  "target_night": "2026-10-25",
-  "also_check_nights": [],
-  "hotels": ["hanaan"],
-  "meals_required": true,
+  "nights": ["2027-04-07", "2027-04-08", "2027-04-09", "2027-04-10", "2027-04-11",
+             "2027-04-23", "2027-04-24", "2027-04-25", "2027-04-26", "2027-04-27", "2027-04-28"],
+  "hotels": ["mitsui", "seinenkan", "tokyustay"],
+  "meals_required": false,
   "adults": 2
 }

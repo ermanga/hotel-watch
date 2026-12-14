@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""日光 空房監控：定期檢查官網 / 樂天 / じゃらん，有空房時發 Telegram 通知。
+"""飯店空房監控：定期檢查官網 / 樂天 / じゃらん，有空房釋出時發 Telegram 通知。
 
 用法：
   python3 hotel_watch.py                 # 檢查一次（launchd 每幾分鐘呼叫一次）
@@ -42,6 +42,21 @@ HOTELS = {
     "nagomi": {
         "name": "旅籠なごみ",
         "jalan": 304988,
+    },
+    "mitsui": {
+        "name": "三井花園神宮外苑普米爾",
+        "rakuten": 173094,
+        "jalan": 331571,
+    },
+    "seinenkan": {
+        "name": "日本青年館飯店",
+        "rakuten": 163169,
+        "jalan": 335762,
+    },
+    "tokyustay": {
+        "name": "東急ステイ青山プレミア",
+        "rakuten": 70328,
+        "jalan": 381958,
     },
 }
 
@@ -113,7 +128,7 @@ def check_jalan(yad_id, night, adults):
     t = page_text(fetch(url, encoding="cp932"))
     if "ご利用できるプランがない" in t:
         return {"available": False, "detail": "滿房", "url": url}
-    m = re.search(r"(\d+)\n?件の宿泊プランがありました", t)
+    m = re.search(r"(\d+)\s*件の宿泊プランがありました", t)
     if not m:
         raise RuntimeError("じゃらん頁面結構無法辨識（可能被擋或改版）")
     segs = t.split("食事：\n")[1:]
@@ -173,6 +188,12 @@ SOURCES = [
     ("hanaan", "樂天", lambda h, n, a: check_rakuten(h["rakuten"], n, a)),
     ("hanaan", "じゃらん", lambda h, n, a: check_jalan(h["jalan"], n, a)),
     ("nagomi", "じゃらん", lambda h, n, a: check_jalan(h["jalan"], n, a)),
+    ("mitsui", "樂天", lambda h, n, a: check_rakuten(h["rakuten"], n, a)),
+    ("mitsui", "じゃらん", lambda h, n, a: check_jalan(h["jalan"], n, a)),
+    ("seinenkan", "樂天", lambda h, n, a: check_rakuten(h["rakuten"], n, a)),
+    ("seinenkan", "じゃらん", lambda h, n, a: check_jalan(h["jalan"], n, a)),
+    ("tokyustay", "樂天", lambda h, n, a: check_rakuten(h["rakuten"], n, a)),
+    ("tokyustay", "じゃらん", lambda h, n, a: check_jalan(h["jalan"], n, a)),
 ]
 
 
@@ -192,15 +213,42 @@ def telegram(cfg, text):
 
 
 # ---------------------------------------------------------------- main
+def config_nights(cfg):
+    """config.json 的 "nights"（新格式）或 target_night + also_check_nights（舊格式）。"""
+    if cfg.get("nights"):
+        return [dt.date.fromisoformat(x) for x in cfg["nights"]]
+    return [dt.date.fromisoformat(x) for x in [cfg["target_night"]] + cfg.get("also_check_nights", [])]
+
+
+def summary_lines(nights, results):
+    """每晚每間飯店一行：任一網站有房就是 🟢。"""
+    hkeys = list(dict.fromkeys(h for h, _, _ in SOURCES))
+    out = []
+    for n in nights:
+        for hkey in hkeys:
+            rs = [(src, results.get(f"{n}|{hkey}|{src}")) for h, src, _ in SOURCES if h == hkey]
+            avail = [src for src, r in rs if r and r["available"]]
+            if avail:
+                mark = "🟢"
+            elif all(r is None for _, r in rs):
+                mark = "❓"
+            else:
+                mark = "⚪"
+            out.append(f"{mark} {n:%m/%d}（{'一二三四五六日'[n.weekday()]}）{HOTELS[hkey]['name']}"
+                       + (f"：{'、'.join(avail)}" if avail else ""))
+    return out
+
+
 def run(args, cfg):
     global MEALS_REQUIRED, SOURCES
     MEALS_REQUIRED = cfg.get("meals_required", False)
     if cfg.get("hotels"):
         SOURCES = [s for s in SOURCES if s[0] in cfg["hotels"]]
     adults = cfg.get("adults", 2)
-    target = dt.date.fromisoformat(args.date or cfg["target_night"])
-    also = [dt.date.fromisoformat(x) for x in cfg.get("also_check_nights", [])] if not args.date else []
-    nights = [target] + also
+    if args.date:
+        nights = [dt.date.fromisoformat(args.date)]
+    else:
+        nights = [n for n in config_nights(cfg) if n >= dt.date.today()]
 
     results = {}  # key -> result
     errors = []
@@ -208,11 +256,18 @@ def run(args, cfg):
         for hkey, src, fn in SOURCES:
             key = f"{night}|{hkey}|{src}"
             try:
-                results[key] = fn(HOTELS[hkey], night, adults)
+                for attempt in range(3):  # 網站偶爾回傳不完整的頁面，重試幾次
+                    try:
+                        results[key] = fn(HOTELS[hkey], night, adults)
+                        break
+                    except Exception:  # noqa: BLE001
+                        if attempt == 2:
+                            raise
+                        time.sleep(3)
             except Exception as e:  # noqa: BLE001
                 errors.append(f"{HOTELS[hkey]['name']} {src} {night:%m/%d}: {e}")
                 log("ERROR " + key + " " + "".join(traceback.format_exception_only(e)).strip())
-            time.sleep(1.5)
+            time.sleep(1)
 
     for key, r in results.items():
         log(f"{key}: {'🟢 有房' if r['available'] else '⚪ 滿房'} {r['detail'] if r['available'] else ''}")
@@ -222,30 +277,32 @@ def run(args, cfg):
 
     state = load_json(STATE, {"available": {}, "error_streak": 0, "last_heartbeat": ""})
     prev = state["available"]
-    newly = [k for k, r in results.items()
-             if r["available"] and not prev.get(k) and k.startswith(str(target))]
-    gone = [k for k, was in prev.items()
-            if was and k in results and not results[k]["available"] and k.startswith(str(target))]
+    first_run = not any(k in prev for k in results)
 
-    if newly:
-        lines = [f"🚨 {target:%m/%d} 有空房了！快去訂！"
-                 + ("（含早晚餐）" if MEALS_REQUIRED else ""), ""]
-        for k in newly:
-            _, hkey, src = k.split("|")
-            r = results[k]
-            lines += [f"🏨 {HOTELS[hkey]['name']}｜{src}", f"   {r['detail']}", f"   {r['url']}", ""]
-        # 附上同一間飯店隔晚的狀態，方便判斷能不能連住兩晚
-        for n in also:
-            for hkey in {k.split("|")[1] for k in newly}:
-                avail = [src for (h, src, _) in SOURCES if h == hkey
-                         and results.get(f"{n}|{hkey}|{src}", {}).get("available")]
-                lines.append(f"ℹ️ {HOTELS[hkey]['name']} {n:%m/%d}: "
-                             + (f"也有房（{'、'.join(avail)}）→ 可連住兩晚" if avail else "滿房"))
-        telegram(cfg, "\n".join(lines).strip())
-        log("已通知: " + ", ".join(newly))
-    if gone:
-        telegram(cfg, "⚠️ 剛剛的空房已被訂走：\n" + "\n".join(
-            f"{HOTELS[k.split('|')[1]]['name']}｜{k.split('|')[2]}" for k in gone))
+    if first_run:
+        # 第一次跑：先回報目前狀態，之後只通知「新釋出」與「被訂走」
+        telegram(cfg, "👀 開始監控空房"
+                 + (f"（{adults}人1室" + ("，含早晚餐" if MEALS_REQUIRED else "") + "）") + "\n"
+                 + "\n".join(summary_lines(nights, results))
+                 + "\n\n之後有房間釋出或被訂走會再通知你。")
+    else:
+        newly = [k for k, r in results.items() if r["available"] and not prev.get(k)]
+        gone = [k for k, was in prev.items()
+                if was and k in results and not results[k]["available"]]
+        if newly:
+            lines = ["🚨 有空房釋出！快去訂！" + ("（含早晚餐）" if MEALS_REQUIRED else ""), ""]
+            for k in sorted(newly):
+                n, hkey, src = k.split("|")
+                r = results[k]
+                d = dt.date.fromisoformat(n)
+                lines += [f"📅 {d:%m/%d}（{'一二三四五六日'[d.weekday()]}）🏨 {HOTELS[hkey]['name']}｜{src}",
+                          f"   {r['detail']}", f"   {r['url']}", ""]
+            telegram(cfg, "\n".join(lines).strip())
+            log("已通知: " + ", ".join(newly))
+        if gone:
+            telegram(cfg, "⚠️ 剛剛的空房已被訂走：\n" + "\n".join(
+                f"{k.split('|')[0][5:].replace('-', '/')} {HOTELS[k.split('|')[1]]['name']}｜{k.split('|')[2]}"
+                for k in sorted(gone)))
 
     # 連續錯誤過多時提醒（網站擋爬或改版）
     state["error_streak"] = state["error_streak"] + 1 if errors else 0
@@ -255,16 +312,14 @@ def run(args, cfg):
     # 每天早上 9 點後發一次心跳，確認程式還活著
     now = dt.datetime.now()
     if now.hour >= 9 and state["last_heartbeat"] != str(now.date()):
-        summary = []
-        for n in nights:
-            for hkey, src, _ in SOURCES:
-                r = results.get(f"{n}|{hkey}|{src}")
-                mark = "❓" if r is None else ("🟢" if r["available"] else "⚪")
-                summary.append(f"{mark} {n:%m/%d} {HOTELS[hkey]['name']}｜{src}")
-        telegram(cfg, "☀️ 監控仍在運作中，目前狀態：\n" + "\n".join(summary))
+        if not first_run:
+            telegram(cfg, "☀️ 監控仍在運作中，目前狀態：\n" + "\n".join(summary_lines(nights, results)))
         state["last_heartbeat"] = str(now.date())
 
-    state["available"] = {k: r["available"] for k, r in results.items()}
+    # 出錯的項目沿用上次狀態，避免下次被誤判成「新釋出」
+    merged = {k: v for k, v in prev.items() if k.split("|")[0] in {str(n) for n in nights}}
+    merged.update({k: r["available"] for k, r in results.items()})
+    state["available"] = merged
     STATE.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
@@ -279,8 +334,8 @@ def main():
         return telegram(cfg, "🧪 雲端測試：GitHub Actions 可以正常發通知給你。")
     if args.date and not args.dry_run:
         sys.exit("--date 只能搭配 --dry-run 使用")
-    if not args.date and dt.date.today() > dt.date.fromisoformat(cfg["target_night"]):
-        return log("目標日期已過，停止檢查")
+    if not args.date and all(n < dt.date.today() for n in config_nights(cfg)):
+        return log("所有目標日期都已過，停止檢查")
     run(args, cfg)
 
 

@@ -50,7 +50,7 @@
     "2027-04-25|tokyustay|じゃらん": false,
     "2027-04-26|mitsui|樂天": true,
     "2027-04-26|mitsui|じゃらん": true,
-    "2027-04-26|seinenkan|樂天": false,
+    "2027-04-26|seinenkan|樂天": true,
     "2027-04-26|seinenkan|じゃらん": true,
     "2027-04-26|tokyustay|樂天": true,
     "2027-04-26|tokyustay|じゃらん": true,
@@ -68,5 +68,5 @@
     "2027-04-28|tokyustay|じゃらん": false
   },
   "error_streak": 0,
-  "last_heartbeat": "2026-12-15"
+  "last_heartbeat": "2026-12-16"
 }

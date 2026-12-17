@@ -1,6 +1,6 @@
 {
   "available": {
-    "2027-04-07|mitsui|樂天": true,
+    "2027-04-07|mitsui|樂天": false,
     "2027-04-07|mitsui|じゃらん": true,
     "2027-04-07|seinenkan|樂天": true,
     "2027-04-07|seinenkan|じゃらん": true,
@@ -32,7 +32,7 @@
     "2027-04-11|tokyustay|じゃらん": false,
     "2027-04-23|mitsui|樂天": false,
     "2027-04-23|mitsui|じゃらん": false,
-    "2027-04-23|seinenkan|樂天": false,
+    "2027-04-23|seinenkan|樂天": true,
     "2027-04-23|seinenkan|じゃらん": true,
     "2027-04-23|tokyustay|樂天": false,
     "2027-04-23|tokyustay|じゃらん": false,

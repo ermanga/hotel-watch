@@ -2,7 +2,7 @@
   "available": {
     "2027-04-07|mitsui|樂天": true,
     "2027-04-07|mitsui|じゃらん": true,
-    "2027-04-07|seinenkan|樂天": false,
+    "2027-04-07|seinenkan|樂天": true,
     "2027-04-07|seinenkan|じゃらん": true,
     "2027-04-07|tokyustay|樂天": false,
     "2027-04-07|tokyustay|じゃらん": false,
@@ -14,8 +14,8 @@
     "2027-04-08|tokyustay|じゃらん": false,
     "2027-04-09|mitsui|樂天": false,
     "2027-04-09|mitsui|じゃらん": false,
-    "2027-04-09|seinenkan|樂天": true,
-    "2027-04-09|seinenkan|じゃらん": true,
+    "2027-04-09|seinenkan|樂天": false,
+    "2027-04-09|seinenkan|じゃらん": false,
     "2027-04-09|tokyustay|樂天": false,
     "2027-04-09|tokyustay|じゃらん": false,
     "2027-04-10|mitsui|樂天": false,
@@ -32,8 +32,8 @@
     "2027-04-11|tokyustay|じゃらん": false,
     "2027-04-23|mitsui|樂天": false,
     "2027-04-23|mitsui|じゃらん": false,
-    "2027-04-23|seinenkan|樂天": true,
-    "2027-04-23|seinenkan|じゃらん": true,
+    "2027-04-23|seinenkan|樂天": false,
+    "2027-04-23|seinenkan|じゃらん": false,
     "2027-04-23|tokyustay|樂天": false,
     "2027-04-23|tokyustay|じゃらん": false,
     "2027-04-24|mitsui|樂天": false,
@@ -50,8 +50,8 @@
     "2027-04-25|tokyustay|じゃらん": false,
     "2027-04-26|mitsui|樂天": true,
     "2027-04-26|mitsui|じゃらん": true,
-    "2027-04-26|seinenkan|樂天": true,
-    "2027-04-26|seinenkan|じゃらん": true,
+    "2027-04-26|seinenkan|樂天": false,
+    "2027-04-26|seinenkan|じゃらん": false,
     "2027-04-26|tokyustay|樂天": true,
     "2027-04-26|tokyustay|じゃらん": true,
     "2027-04-27|mitsui|樂天": false,
@@ -68,5 +68,5 @@
     "2027-04-28|tokyustay|じゃらん": false
   },
   "error_streak": 0,
-  "last_heartbeat": "2026-12-20"
+  "last_heartbeat": "2026-12-21"
 }
